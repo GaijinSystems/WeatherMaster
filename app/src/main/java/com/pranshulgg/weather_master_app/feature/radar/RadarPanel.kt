@@ -117,11 +117,14 @@ fun RadarPanel(state: RadarPanelState, location: Location, viewModel: RadarViewM
     val scan = uiState.scan
 
     // Refresh while the page is visible and the app is started (not in the background); while
-    // closed, the scan is fetched with the weather
+    // closed, the scan is fetched with the weather. Nothing is requested until the page has been
+    // opened once (not just peeked at with a short swipe that springs back)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(location.radarKey, lifecycle, isVisible) {
-        if (isVisible) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepUpdated(location) }
+    val shouldRefresh = isVisible && viewModel.hasOpenedRadar
+    LaunchedEffect(location.radarKey, lifecycle, shouldRefresh) {
+        if (shouldRefresh) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepUpdated(location) }
     }
+    LaunchedEffect(state.isOpen) { if (state.isOpen) viewModel.onPageOpened() }
 
     var widthKm by rememberSaveable(location.id) { mutableStateOf(DEFAULT_WIDTH_KM) }
     var gestureScale by remember { mutableFloatStateOf(1f) }

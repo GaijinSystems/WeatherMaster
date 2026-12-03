@@ -13,6 +13,7 @@ import com.pranshulgg.weather_master_app.core.model.domain.radar.RadarScan
 import com.pranshulgg.weather_master_app.core.model.domain.toAppException
 import com.pranshulgg.weather_master_app.core.model.domain.toMessageRes
 import com.pranshulgg.weather_master_app.core.model.sources.Capability
+import com.pranshulgg.weather_master_app.core.prefs.helper.PreferencesHelper
 import com.pranshulgg.weather_master_app.core.ui.snackbar.SnackbarManager
 import com.pranshulgg.weather_master_app.data.repository.radar.RadarRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,12 +57,25 @@ class RadarViewModel @Inject constructor(
     private var fetchJob: Job? = null
     private var loopJob: Job? = null
 
+    // Only someone who uses the radar has it fetched (and the page prepared) in the background.
+    // Compose state, so the radar page starts refreshing as soon as it is first opened
+    var hasOpenedRadar by mutableStateOf(PreferencesHelper.getBool(KEY_HAS_OPENED_RADAR) ?: false)
+        private set
+
     init {
-        // Fetch the radar together with the weather, whether or not the radar page is open: when a
-        // location is set and whenever its weather is refreshed (manually, automatically, new source)
+        // Once the radar has been opened, fetch it together with the weather, whether or not the
+        // page is open: when a location is set and whenever its weather is refreshed (manually,
+        // automatically, new source)
         weatherManager.requests
-            .onEach { location -> if (location.hasRadar) refreshNow(location) }
+            .onEach { location -> if (hasOpenedRadar && location.hasRadar) refreshNow(location) }
             .launchIn(viewModelScope)
+    }
+
+    /** The radar page was opened: from now on the radar is also fetched with the weather */
+    fun onPageOpened() {
+        if (hasOpenedRadar) return
+        hasOpenedRadar = true
+        PreferencesHelper.setBool(KEY_HAS_OPENED_RADAR, true)
     }
 
     /**
@@ -197,6 +211,7 @@ class RadarViewModel @Inject constructor(
     private fun millisSince(elapsedRealtimeMilli: Long) = SystemClock.elapsedRealtime() - elapsedRealtimeMilli
 
     private companion object {
+        const val KEY_HAS_OPENED_RADAR = "hasOpenedRadar"
         val REFRESH_INTERVAL = 3.minutes
         val MIN_REFETCH_GAP = 30.seconds
         val LOOP_PERIOD = 1.hours
